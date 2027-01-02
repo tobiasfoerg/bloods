@@ -1,0 +1,139 @@
+namespace worker_build.bundle
+
+priv fn valid_identifier(name: str) -> bool {
+    if name.len == 0 || name.len > 128 { return false }
+    for i in 0..name.len {
+        let c = name.byte(i)
+        let letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'
+        let digit = c >= '0' && c <= '9'
+        if i == 0 {
+            if !letter { return false }
+        } else if !(letter || digit) {
+            return false
+        }
+    }
+    true
+}
+
+priv fn reserved_word(name: str) -> bool {
+    for word in ["_", "namespace", "priv", "fn", "struct", "enum", "const", "test", "requires", "ensures",
+        "view", "mut", "move", "let", "if", "else", "match", "loop", "for", "recur", "continue", "while",
+        "return", "break", "region", "self", "Self", "true", "false", "assert", "fail", "try", "provide",
+        "scope", "fork", "all", "race", "quote", "race_ok", "with_timeout", "dyn", "buf", "simd",
+        "String", "Substring", "is", "as", "in", "where", "from", "needs", "fails", "catch", "extern",
+        "service", "layer", "bundle", "default", "trait", "impl", "type", "linear", "defer", "copy",
+        "errdefer", "shareable", "pub", "prop"] {
+        if name == word { return true }
+    }
+    false
+}
+
+// A local Durable Object class is exported by name from generated JavaScript,
+// so keep it a conservative identifier instead of trusting configuration text.
+priv fn valid_class_name(name: str) -> bool {
+    if !valid_identifier(name) || reserved_word(name) { return false }
+    for word in ["await", "break", "case", "catch", "class", "const", "continue", "debugger", "default",
+        "delete", "do", "else", "enum", "export", "extends", "false", "finally", "for", "function", "if",
+        "implements", "import", "in", "instanceof", "interface", "let", "new", "null", "package", "private",
+        "protected", "public", "return", "static", "super", "switch", "this", "throw", "true", "try",
+        "typeof", "var", "void", "while", "with", "yield"] {
+        if name == word { return false }
+    }
+    true
+}
+
+priv fn reserved_env_method(name: str) -> bool {
+    name == "send_email" || name == "hyperdrive" || name == "ai" ||
+        name == "vectorize" || name == "dispatch_namespace" || name == "workflow"
+}
+
+priv fn usable_name(name: str) -> bool {
+    for member in ["vars", "secrets", "text", "json", "with_secret", "kv", "r2", "d1", "service", "assets",
+        "secret_store", "queue", "durable_object", "version_metadata", "rate_limit",
+        "analytics_engine", "env"] {
+        if name == member { return false }
+    }
+    valid_identifier(name) && !reserved_word(name)
+}
+
+// Printable, bounded label for diagnostics. Binding names are data, never source.
+priv fn safe_label(name: str) -> str {
+    if name.is_empty() { return "<empty>" }
+    let out = std.bytes.Bytes.new()
+    let limit = if name.len > 64 { 64 } else { name.len }
+    let i: u64 = 0
+    while i < limit {
+        let c = name.byte(i)
+        if c >= 0x20 && c <= 0x7e && c != '"' && c != '\\' {
+            out.push_byte(c)
+        } else {
+            out.push_byte('?')
+        }
+        i += 1
+    }
+    if name.len > 64 { out.push_str("...") }
+    out.to_str() catch { std.Malformed { .. } => "<name>" }
+}
+
+priv fn has_binding(bindings: Vec<Binding>, name: str) -> bool {
+    for entry in bindings {
+        if entry.name == name { return true }
+    }
+    false
+}
+
+priv fn is_var_family(family: str) -> bool {
+    family == "var" || family == "var_json"
+}
+
+priv fn family_scope(family: str) -> str {
+    if is_var_family(family) { return "vars" }
+    if family == "secret_value" { return "secrets" }
+    "env"
+}
+
+priv fn method_collision(bindings: Vec<Binding>, scope: str, method: str) -> bool {
+    for entry in bindings {
+        if family_scope(entry.family) == scope && entry.alias == method { return true }
+    }
+    false
+}
+
+priv fn add_binding(mut state: ParseState, name: str, family: str,
+    mail_destination: str = "", mail_destinations: Vec<str> = [], mail_senders: Vec<str> = []) {
+    if !state.error.is_empty() { return }
+    if name.is_empty() || name.len > 256 {
+        state.error = "binding name must be 1 to 256 UTF-8 bytes"
+        return
+    }
+    if has_binding(state.bindings, name) {
+        state.error = "duplicate binding name ${safe_label(name)}"
+        return
+    }
+    let method = ""
+    let scope = family_scope(family)
+    let alias = alias_lookup(state.aliases, name)
+    if alias is .Some(value) {
+        if scope == "env" && reserved_env_method(value) {
+            state.error = "invalid alias for binding ${safe_label(name)}"
+            return
+        }
+        method = value
+    } else {
+        if !usable_name(name) || (scope == "env" && reserved_env_method(name)) {
+            state.type_error = "binding ${safe_label(name)} requires an explicit stable alias"
+        }
+        method = name.clone()
+    }
+    if method_collision(state.bindings, scope, method) {
+        state.type_error = "binding method collision in $scope: ${safe_label(method)}"
+    }
+    state.bindings.push(Binding {
+        name: name.clone(),
+        family: family.clone(),
+        alias: move method,
+        mail_destination: mail_destination.clone(),
+        mail_destinations: mail_destinations.clone(),
+        mail_senders: mail_senders.clone(),
+    })
+}
