@@ -3,7 +3,7 @@
 /// CoreFoundation (for the same NFD + en_US_POSIX lowercase duplicate keys).
 Package {
     name: "macarchive"
-    src: "."
+    src: "src"
     ffi: Ffi {
         symbols: [
             "archive_read_new",

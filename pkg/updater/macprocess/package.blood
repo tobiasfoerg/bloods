@@ -1,6 +1,6 @@
 Package {
     name: "macprocess"
-    src: "."
+    src: "src"
     deps: [
         Dep { name: "macidentity", allow_ffi: true }
     ]

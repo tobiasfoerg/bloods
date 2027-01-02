@@ -1,6 +1,6 @@
 Package {
     name: "macidentity"
-    src: "."
+    src: "src"
     ffi: Ffi {
         symbols: [
             "kSecCodeInfoIdentifier", "kSecCodeInfoTeamIdentifier",
