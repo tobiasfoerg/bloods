@@ -17,11 +17,12 @@ generated accessors before compiling.
 For standalone and external use, including the wrapper script and Git app
 constraints, see [EXTERNAL.md](../EXTERNAL.md).
 
-[`src/bundle.blood`](src/bundle.blood) discovers handler hooks and stages a
-temporary Blood workspace containing `web_sys` and `router` from the root
-`pkg/web/` directories, `worker` from `pkg/worker/worker`, the consumer and a
-generated entry, together with the [adapter templates](templates/). It copies no lockfile
-and uses no package cache. It checks Wasm imports and fills in the host calls
+[`src/staging.blood`](src/staging.blood) locates the workspace and copies
+the manifests and Blood sources for `web_sys`, `router`, `worker` and the
+consumer into a temporary workspace. It copies no lockfile and uses no
+package cache. [`src/bundle.blood`](src/bundle.blood) discovers handler hooks,
+generates the entry using the [adapter templates](templates/), checks Wasm
+imports and fills in the host calls
 in [`runtime/entrypoint.mjs`](runtime/entrypoint.mjs).
 Wrangler loads `build/entrypoint.mjs` alongside `build/worker.wasm`.
 Use Blood 0.0.30 for both the builder and its compiler subprocesses.
