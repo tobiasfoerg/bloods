@@ -75,6 +75,12 @@ const oldKv = `${builder}/kv.blood.in`;
 const newKv = `${builder}/templates/kv.blood.in`;
 const runtime = `${builder}/runtime/entrypoint.mjs`;
 
+test("runtime exports alone select the full Worker benchmark scope", () => {
+  const ids = affected([`${builder}/runtime/exports.mjs`]);
+  assert.deepEqual(ids, [...cases.keys()]);
+  assert.equal(smoke(ids).length, 7);
+});
+
 test("builder templates and runtime keep their scope before, during and after a move", () => {
   const all = [...cases.keys()];
   const kv = all.filter((id) => /^(get|use|chain)-/.test(id));
