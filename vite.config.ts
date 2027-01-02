@@ -4,10 +4,10 @@ const ignored = [
   ".blood/**",
   "node_modules/**",
   "target/**",
-  "workers/**/build/**",
-  "workers/**/out/**",
-  "workers/**/.wrangler/**",
-  "workers/**/.blood/**",
+  "pkg/worker/**/build/**",
+  "pkg/worker/**/out/**",
+  "pkg/worker/**/.wrangler/**",
+  "pkg/worker/**/.blood/**",
 ];
 
 export default defineConfig({
@@ -16,7 +16,7 @@ export default defineConfig({
     ignorePatterns: [
       ...ignored,
       "pkg/web/web_sys/host/generated.mjs",
-      "workers/pkg/worker_build/entrypoint.mjs",
+      "pkg/worker/worker_build/entrypoint.mjs",
       "**/*.md",
       "pnpm-lock.yaml",
       ".release-please-manifest.json",
@@ -27,7 +27,7 @@ export default defineConfig({
     overrides: [
       {
         // The builder inserts references to these declarations when it emits each adapter.
-        files: ["workers/pkg/worker_build/entrypoint.mjs"],
+        files: ["pkg/worker/worker_build/entrypoint.mjs"],
         rules: { "no-unused-vars": "off" },
       },
     ],

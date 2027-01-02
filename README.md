@@ -27,10 +27,10 @@ a Worker, server or additional capabilities.
 
 ## Build a Cloudflare Worker
 
-The [Workers SDK](workers/README.md) shares `pkg/web/web_sys` and `pkg/web/router`
-with the rest of the workspace. Its packages live in `workers/pkg/` and its
-examples in `workers/examples/`. See the [migration guide](workers/MIGRATION.md)
-for the original repository, issue history and package paths.
+The [Workers SDK](pkg/worker/README.md) shares `pkg/web/web_sys` and `pkg/web/router`
+with the rest of the workspace. The SDK, builder and
+[examples](pkg/worker/examples/) live under `pkg/worker/`.
+See [NOTICE.md](pkg/worker/NOTICE.md) for attribution and project history.
 
 Use the root pnpm lock and the same Blood 0.0.30 toolchain as the other
 packages. With Node 24 and a Wasm linker available, run from the root:
@@ -38,14 +38,14 @@ packages. With Node 24 and a Wasm linker available, run from the root:
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm workers:build
-pnpm --dir workers run dev
+pnpm --dir pkg/worker run dev
 ```
 
 The last command starts the basic example on local Wrangler. Use `pnpm bench:check`
-with the [Workers benchmark prerequisites](workers/bench/README.md). Browser benchmarks use
+with the [Workers benchmark prerequisites](pkg/worker/bench/README.md). Browser benchmarks use
 the separate commands above.
 
-For an [external app](workers/EXTERNAL.md), pin `workers/pkg/worker` to a reviewed Bloods commit.
+For an [external app](pkg/worker/EXTERNAL.md), pin `pkg/worker/worker` to a reviewed Bloods commit.
 Its `router` and `web_sys` dependencies resolve from that commit. Run the
 builder from a matching source checkout as described in the SDK guide.
 `worker_build` is a workspace CLI; adding it to the app's dependencies would
@@ -146,8 +146,11 @@ bash ci/test_members.sh
 blood check
 blood lint
 blood test
-blood test pkg/glass/glass/ pkg/web/web_sys/ pkg/web/router/ pkg/updater/{updater,updatehelper,macarchive,macidentity,macprocess}/ workers/pkg/ --engine native --release
-blood test pkg/glass/examples/ pkg/glass/tests/ pkg/updater/apps/ pkg/updater/tests/ workers/examples/ --engine native --release
+blood test pkg/glass/glass/ pkg/web/{web_sys,router}/ \
+  pkg/updater/{updater,updatehelper,macarchive,macidentity,macprocess}/ \
+  pkg/worker/{worker,worker_build}/ --engine native --release
+blood test pkg/glass/{examples,tests}/ pkg/updater/{apps,tests}/ \
+  pkg/worker/examples/ --engine native --release
 mkdir -p target
 blood build update_helper.main -o target/BloodUpdater
 blood build settings_mock.main -o target/SettingsMock
@@ -176,7 +179,7 @@ needs the root's frozen JS dependencies, `timeout`, a Wasm linker and
 `POSTGRES_BIN` pointing to PostgreSQL's `bin` directory. Run it as a
 non-root user. The separate `bash ci/workers-bench.sh` job checks response
 correctness on a clean checkout, with no speed threshold. See the
-[benchmark guide](workers/bench/README.md) for the trusted comparison,
+[benchmark guide](pkg/worker/bench/README.md) for the trusted comparison,
 reporting permissions and `queue: max` validation with older actionlint.
 
 The required [Bloods checks / bloods](.github/workflows/checks.yml) job
