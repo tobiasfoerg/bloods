@@ -2,7 +2,7 @@
 Package {
     name: "glass"
     version: "0.2.0"
-    src: "."
+    src: "src"
     deps: [
         Dep { name: "motion", source: .Blood }
         Dep { name: "ui.authority", source: .Blood }
