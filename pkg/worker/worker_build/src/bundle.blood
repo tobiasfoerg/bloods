@@ -400,6 +400,7 @@ priv fn build_locked(app: str, fetch: str, streaming: bool, explicit_pull: str, 
     let cwd = std.sys.Fs.resolve(".")?
     let root = workspace_root(cwd)?
     let tools = "$root/pkg/worker/worker_build"
+    let templates = "$tools/templates"
     let output = std.path.join(cwd, "build")
     std.sys.Fs.make_dir_all(output)?
     let pid = std.sys.Process.pid()
@@ -433,7 +434,7 @@ Workspace {
             "test" => "TestController",
             _ => "MessageBatch",
         }
-        let wrapper = std.sys.Fs.read_text("$tools/delivery.blood.in") catch {
+        let wrapper = std.sys.Fs.read_text("$templates/delivery.blood.in") catch {
             std.Malformed { .. } => fail std.sys.io(.Invalid, "delivery.blood.in"),
             _ => ?,
         }
@@ -458,7 +459,7 @@ Workspace {
     }
     let email = enabled.contains("email")
     if email {
-        let layer = std.sys.Fs.read_text("$tools/email.blood.in") catch {
+        let layer = std.sys.Fs.read_text("$templates/email.blood.in") catch {
             std.Malformed { .. } => fail std.sys.io(.Invalid, "email.blood.in"),
             _ => ?,
         }
@@ -553,7 +554,7 @@ Workspace {
     let methods = ""
     let object_storage = ""
     if durable {
-        object_storage = std.sys.Fs.read_text("$tools/object_storage.blood.in") catch {
+        object_storage = std.sys.Fs.read_text("$templates/object_storage.blood.in") catch {
             std.Malformed { .. } => fail std.sys.io(.Invalid, "object_storage.blood.in"),
             _ => ?,
         }
@@ -678,7 +679,7 @@ pub fn with_invocation<T>(invocation: u64, props: [u8], version: Option<[u8]>, c
 }
 """)?
     if resources {
-        let native = std.sys.Fs.read_text("$tools/native.blood.in") catch {
+        let native = std.sys.Fs.read_text("$templates/native.blood.in") catch {
             std.Malformed { .. } => fail std.sys.io(.Invalid, "native.blood.in"),
             _ => ?,
         }
@@ -692,13 +693,13 @@ pub fn with_invocation<T>(invocation: u64, props: [u8], version: Option<[u8]>, c
             }
             let args = if unit == "kv" { "move action, current, now" } else { "move action, current" }
             adapters = adapters.replace(slot, "${unit}_packet($args)")
-            let _ = std.sys.Fs.copy_file("$tools/$unit.blood.in", "$stage/worker/src/native_$unit.blood")?
+            let _ = std.sys.Fs.copy_file("$templates/$unit.blood.in", "$stage/worker/src/native_$unit.blood")?
         }
         std.sys.write_text("$stage/worker/src/native.blood", adapters)?
     }
     // Keep wire formats and forwarding policy in the SDK. No source is
     // added to the dependency's namespace during generation.
-    let _ = std.sys.Fs.copy_file("$tools/transport.blood.in", "$stage/worker/src/transport.blood")?
+    let _ = std.sys.Fs.copy_file("$templates/transport.blood.in", "$stage/worker/src/transport.blood")?
     stage_package(cwd, "$stage/consumer")?
     std.sys.Fs.create_dir("$stage/entry")?
     std.sys.write_text("$stage/entry/package.blood", """
@@ -724,24 +725,24 @@ Package {
     }
 }
 """)?
-    let template = std.sys.Fs.read_text("$tools/entry.blood.in") catch {
+    let template = std.sys.Fs.read_text("$templates/entry.blood.in") catch {
         std.Malformed { .. } => fail std.sys.io(.Invalid, "entry.blood.in"),
         _ => ?,
     }
     let cache = if !has_resume { "" } else {
-        std.sys.Fs.read_text("$tools/cache.blood.in") catch {
+        std.sys.Fs.read_text("$templates/cache.blood.in") catch {
             std.Malformed { .. } => fail std.sys.io(.Invalid, "cache.blood.in"),
             _ => ?,
         }
     }
     let continuation = if has_resume {
-        let source = std.sys.Fs.read_text("$tools/resume.blood.in") catch {
+        let source = std.sys.Fs.read_text("$templates/resume.blood.in") catch {
             std.Malformed { .. } => fail std.sys.io(.Invalid, "resume.blood.in"),
             _ => ?,
         }
         let event_type = if workflow_ops { "worker.WorkflowEvent" } else if ai_event { "worker.AiEvent" } else if queue_metrics { "worker.QueueMetricsEvent" } else if send_mail { "worker.SendEmailEvent" } else if rate_limits { "worker.RateLimitEvent" } else if producers { "worker.QueueEvent" } else if secrets { "worker.SecretEvent" } else if d1 { "worker.D1Event" } else if r2 { "worker.R2Event" } else if resources { "worker.ResourceEvent" } else { "worker.Event" }
         if resources {
-            let layer = std.sys.Fs.read_text("$tools/ports.blood.in") catch {
+            let layer = std.sys.Fs.read_text("$templates/ports.blood.in") catch {
                 std.Malformed { .. } => fail std.sys.io(.Invalid, "ports.blood.in"),
                 _ => ?,
             }
@@ -874,7 +875,7 @@ Package {
             .replace("KV_EVENT", kv_event).replace("KV_STEP", kv_step)
     } else { "" }
     let body = if !has_body { "" } else {
-        let source = std.sys.Fs.read_text("$tools/head.blood.in") catch {
+        let source = std.sys.Fs.read_text("$templates/head.blood.in") catch {
             std.Malformed { .. } => fail std.sys.io(.Invalid, "head.blood.in"),
             _ => ?,
         }
@@ -914,7 +915,7 @@ pub fn stream(head: [u8], cf: [u8], invocation: u64) -> i32 {
     let terminal = if has_resume { "finish_step(move step, invocation, false, mut length, mut init_length, mut flags)" }
         else { "if step is .Done { delivery_done(mut length, mut init_length, mut flags) } else { 0 }" }
     if !methods_rpc.is_empty() {
-        let server = std.sys.Fs.read_text("$tools/rpc.blood.in") catch {
+        let server = std.sys.Fs.read_text("$templates/rpc.blood.in") catch {
             std.Malformed { .. } => fail std.sys.io(.Invalid, "rpc.blood.in"),
             _ => ?,
         }
@@ -922,7 +923,7 @@ pub fn stream(head: [u8], cf: [u8], invocation: u64) -> i32 {
         template.push(server.replace("RPC_HANDLERS", rpc_handlers(selected)).replace("HANDLER_rpc_", "${fetch}_rpc_"))
     }
     if sockets {
-        let socket = std.sys.Fs.read_text("$tools/socket.blood.in") catch {
+        let socket = std.sys.Fs.read_text("$templates/socket.blood.in") catch {
             std.Malformed { .. } => fail std.sys.io(.Invalid, "socket.blood.in"),
             _ => ?,
         }
@@ -931,7 +932,7 @@ pub fn stream(head: [u8], cf: [u8], invocation: u64) -> i32 {
     }
     let workflow_layer = ""
     if workflow_enabled {
-        let source = std.sys.Fs.read_text("$tools/workflow.blood.in") catch {
+        let source = std.sys.Fs.read_text("$templates/workflow.blood.in") catch {
             std.Malformed { .. } => fail std.sys.io(.Invalid, "workflow.blood.in"),
             _ => ?,
         }
@@ -964,7 +965,7 @@ pub fn workflow_step_resume(state: [u8], info: [u8], bytes: [u8], metadata: [u8]
         .replace("WORKFLOW_HANDLER", "$workflow_layer")
         .replace("FINISH_FETCH", finish).replace("OUTPUT_TYPE", output_type)
     let layer_path = if traced { "structured.blood.in" } else { "console.blood.in" }
-    let subscriber = std.sys.Fs.read_text("$tools/$layer_path") catch {
+    let subscriber = std.sys.Fs.read_text("$templates/$layer_path") catch {
         std.Malformed { .. } => fail std.sys.io(.Invalid, layer_path),
         _ => ?,
     }
@@ -978,7 +979,7 @@ pub fn workflow_step_resume(state: [u8], info: [u8], bytes: [u8], metadata: [u8]
         entry.push("\n$layer_source\n")
         provider.push(", WebImports, WasmWeb")
     }
-    let abort = std.sys.Fs.read_text("$tools/abort.blood.in") catch {
+    let abort = std.sys.Fs.read_text("$templates/abort.blood.in") catch {
         std.Malformed { .. } => fail std.sys.io(.Invalid, "abort.blood.in"),
         _ => ?,
     }
@@ -1001,7 +1002,7 @@ pub fn workflow_step_resume(state: [u8], info: [u8], bytes: [u8], metadata: [u8]
         std.sys.Stdio.eprintln("Invalid Wasm or unexpected Worker host import")
         return 1
     }
-    let js = std.sys.Fs.read_text("$tools/entrypoint.mjs") catch {
+    let js = std.sys.Fs.read_text("$tools/runtime/entrypoint.mjs") catch {
         std.Malformed { .. } => fail std.sys.io(.Invalid, "entrypoint.mjs"),
         _ => ?,
     }

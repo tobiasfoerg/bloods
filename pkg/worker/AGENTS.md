@@ -17,7 +17,7 @@
 
 - Change portable Web semantics in the root `pkg/web/web_sys` or `pkg/web/router` packages. Workers policy belongs in `worker`. For example, `worker.Response.json` preserves exact `std.Json` bytes via `json_server`; portable `web_sys.Response.json` uses JavaScript number formatting.
 - `pkg/worker/worker_build/src/bundle.blood` stages the consumer, `worker` from `pkg/worker/worker`, `web_sys` and `router` from the root `pkg/web/` directories, and a generated entry in a temporary workspace. It copies no lockfile and uses no package cache. Extra workspace dependencies aren't copied automatically. Edit the `.blood.in` templates and builder sources; `pkg/worker/examples/*/build/` is disposable.
-- Keep binding APIs and routing in Blood. Confine host glue to `pkg/worker/worker_build/entrypoint.mjs` and closed, generated binding/method cases. Don't add JS/TS helpers or arbitrary host dispatch.
+- Keep binding APIs and routing in Blood. Confine host glue to `pkg/worker/worker_build/runtime/entrypoint.mjs` and closed, generated binding/method cases. Don't add JS/TS helpers or arbitrary host dispatch.
 - Async operations return `Step` and continue in `<handler>_resume`. Only owned JSON state crosses the wait (64 KiB); reacquire handles from `ctx.env()` on resume. Never suspend the shared Wasm stack or replay the handler.
 
 ## Generated bindings

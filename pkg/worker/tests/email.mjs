@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const adapter = readFileSync(new URL("../worker_build/entrypoint.mjs", import.meta.url), "utf8");
+const adapter = readFileSync(
+  new URL("../worker_build/runtime/entrypoint.mjs", import.meta.url),
+  "utf8",
+);
 const source = adapter.slice(
   adapter.indexOf("function emailInput"),
   adapter.indexOf("function queueInput"),

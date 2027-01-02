@@ -11,10 +11,10 @@ with the workspace-pinned Blood toolchain installed:
   trap 'rm -rf "$scratch"' EXIT
   cp -R pkg/worker/worker pkg/web/web_sys pkg/web/router "$scratch/"
   echo 'Workspace { toolchain: "0.0.30", members: ["worker", "web_sys", "router"] }' > "$scratch/workspace.blood"
-  sed '/^\/\/ @statements$/,$d' pkg/worker/worker_build/native.blood.in \
+  sed '/^\/\/ @statements$/,$d' pkg/worker/worker_build/templates/native.blood.in \
     > "$scratch/worker/src/kv_native_wire.blood"
-  cp pkg/worker/worker_build/kv.blood.in "$scratch/worker/src/kv_native_adapter.blood"
-  cp pkg/worker/worker_build/transport.blood.in "$scratch/worker/src/transport.blood"
+  cp pkg/worker/worker_build/templates/kv.blood.in "$scratch/worker/src/kv_native_adapter.blood"
+  cp pkg/worker/worker_build/templates/transport.blood.in "$scratch/worker/src/transport.blood"
   cp pkg/worker/fixtures/kv_json_scan_tests.blood.in \
     "$scratch/worker/src/kv_json_scan_tests.blood"
   cd "$scratch"

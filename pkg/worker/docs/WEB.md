@@ -377,7 +377,7 @@ printf 'Workspace { toolchain: "0.0.30", members: ["web_sys", "router", "worker"
   printf 'namespace worker\n\n'
   sed -n '/^pub fn with_invocation</,/^}$/p' pkg/worker/worker_build/src/bundle.blood
   sed -n '/^priv struct Metadata {$/,/^}$/p; /^priv fn read_metadata(/,/^}$/p' \
-    pkg/worker/worker_build/entry.blood.in
+    pkg/worker/worker_build/templates/entry.blood.in
 } > "$scratch/worker/src/invocation.blood"
 cp pkg/worker/fixtures/invocation_metadata_tests.blood.in \
   "$scratch/worker/src/invocation_metadata_tests.blood"
@@ -426,10 +426,10 @@ cp -R pkg/worker/worker "$scratch/worker"
 printf 'Workspace { toolchain: "0.0.30", members: ["web_sys", "router", "worker"] }\n' \
   > "$scratch/workspace.blood"
 {
-  head -n 1 pkg/worker/worker_build/d1.blood.in
+  head -n 1 pkg/worker/worker_build/templates/d1.blood.in
   printf '\n@derive(std.Json)\n'
-  sed -n '/^priv struct NativeFacts {$/,/^}$/p' pkg/worker/worker_build/native.blood.in
-  tail -n +2 pkg/worker/worker_build/d1.blood.in
+  sed -n '/^priv struct NativeFacts {$/,/^}$/p' pkg/worker/worker_build/templates/native.blood.in
+  tail -n +2 pkg/worker/worker_build/templates/d1.blood.in
 } > "$scratch/worker/src/d1_adapter.blood"
 cp pkg/worker/fixtures/d1_first_column_tests.blood.in \
   "$scratch/worker/src/d1_first_column_tests.blood"
