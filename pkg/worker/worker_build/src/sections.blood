@@ -1,0 +1,43 @@
+namespace worker_build.bundle
+
+priv fn select_sections(source: str, resources: bool, kv: bool, buckets: bool, databases: bool,
+    steps: bool = false, body: bool = false, http: bool = true, events: bool = false,
+    producers: bool = false, enabled: Vec<str> = []) -> str {
+    let out = ""
+    let emit = true
+    for raw in source.lines() {
+        let line = raw.trim()
+        if line == "// @storage" { emit = resources }
+        else if line == "// @values" { emit = kv }
+        else if line == "// @objects" { emit = buckets }
+        else if line == "// @statements" { emit = databases }
+        else if line == "// @readers" { emit = resources }
+        else if line == "// @steps" { emit = steps }
+        else if line == "// @body" { emit = body }
+        else if line == "// @http" { emit = http }
+        else if line == "// @web_host" { emit = enabled.contains("web_host") }
+        else if line == "// @durable" { emit = enabled.contains("durable") }
+        else if line == "// @alarm" { emit = enabled.contains("alarm") }
+        else if line == "// @sockets" { emit = enabled.contains("sockets") }
+        else if line == "// @rpc_client" { emit = enabled.contains("rpc_client") }
+        else if line == "// @rpc_server" { emit = enabled.contains("rpc_server") }
+        else if line == "// @rpc" { emit = enabled.contains("rpc_client") || enabled.contains("rpc_server") }
+        else if line == "// @hibernation" { emit = enabled.contains("sockets") && enabled.contains("durable") }
+        else if line == "// @events" { emit = events }
+        else if line == "// @producers" { emit = producers }
+        else if line == "// @consumer" { emit = enabled.contains("queue") }
+        else if line == "// @email" { emit = enabled.contains("email") }
+        else if line == "// @forward" { emit = steps && enabled.contains("email") }
+        else if line == "// @send_email" { emit = enabled.contains("send_email") }
+        else if line == "// @ai" { emit = enabled.contains("ai") }
+        else if line == "// @workflow" { emit = enabled.contains("workflow") }
+        else if line == "// @workflow_class" { emit = enabled.contains("workflow_class") }
+        else if line == "// @scheduled" { emit = enabled.contains("scheduled") }
+        else if line == "// @tail" { emit = enabled.contains("tail") || enabled.contains("trace") }
+        else if line == "// @tail_stream" { emit = enabled.contains("tail_stream") }
+        else if line == "// @test" { emit = enabled.contains("test") }
+        else if line == "// @end" { emit = true }
+        else if emit { out.push("$raw\n") }
+    }
+    out
+}
