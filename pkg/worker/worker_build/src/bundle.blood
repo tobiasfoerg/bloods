@@ -636,6 +636,11 @@ pub fn workflow_step_resume(state: [u8], info: [u8], bytes: [u8], metadata: [u8]
         std.Malformed { .. } => fail std.sys.io(.Invalid, "entrypoint.mjs"),
         _ => ?,
     }
+    let runtime_exports = std.sys.Fs.read_text("$tools/runtime/exports.mjs") catch {
+        std.Malformed { .. } => fail std.sys.io(.Invalid, "exports.mjs"),
+        _ => ?,
+    }
+    js.push(runtime_exports)
     let has_pull = !pull.is_empty()
     let host = select_sections(js, resources, !kv.is_empty(), !buckets.is_empty(), !databases.is_empty(),
         has_resume, has_body, http, events, producers, enabled)

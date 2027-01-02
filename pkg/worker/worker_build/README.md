@@ -27,7 +27,9 @@ package cache.
 [`src/hooks.blood`](src/hooks.blood) asks the compiler which handlers and
 resume hooks the consumer defines. [`src/sections.blood`](src/sections.blood)
 selects the marked sections of the [adapter templates](templates/) and
-[JavaScript runtime](runtime/entrypoint.mjs) for the enabled features.
+JavaScript runtime for the enabled features. Before selecting runtime sections,
+the builder appends [exports.mjs](runtime/exports.mjs), including its leading
+newline, to [entrypoint.mjs](runtime/entrypoint.mjs). Both share one module scope.
 [`src/bundle.blood`](src/bundle.blood) generates the entry, compiles it to
 Wasm and fills in the host calls.
 Before publishing the build, [`src/imports.blood`](src/imports.blood)

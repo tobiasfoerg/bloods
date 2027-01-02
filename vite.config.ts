@@ -17,6 +17,7 @@ export default defineConfig({
       ...ignored,
       "pkg/web/web_sys/host/generated.mjs",
       "pkg/worker/worker_build/runtime/entrypoint.mjs",
+      "pkg/worker/worker_build/runtime/exports.mjs",
       "**/*.md",
       "pnpm-lock.yaml",
       ".release-please-manifest.json",
@@ -27,7 +28,10 @@ export default defineConfig({
     overrides: [
       {
         // The builder inserts references to these declarations when it emits each adapter.
-        files: ["pkg/worker/worker_build/runtime/entrypoint.mjs"],
+        files: [
+          "pkg/worker/worker_build/runtime/entrypoint.mjs",
+          "pkg/worker/worker_build/runtime/exports.mjs",
+        ],
         rules: { "no-unused-vars": "off" },
       },
     ],
