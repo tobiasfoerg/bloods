@@ -1,0 +1,145 @@
+namespace worker_build.bundle
+
+// Wrangler's dispatch_namespaces entries require a binding name and may carry
+// namespace, outbound and remote settings. Those configuration values stay out
+// of generated source; only the binding name and family are retained.
+priv fn parse_dispatch_outbound(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_object() {
+        state.error = "dispatch_namespaces outbound must be an object"
+        return
+    }
+    let seen_service = false
+    let fields = node.fields()
+    while fields.next(node) is .Some(f) {
+        if !state.error.is_empty() { return }
+        let key = f.key_str()
+        if duplicate_key(node, key) {
+            state.error = "dispatch_namespaces outbound has duplicate ${safe_label(key)} fields"
+            return
+        }
+        if key == "service" {
+            seen_service = true
+            let value = f.value.as_str()
+            let .Some(service) = value else {
+                state.error = "dispatch_namespaces outbound service must be a string"
+                return
+            }
+            if service.len == 0 {
+                state.error = "dispatch_namespaces outbound service must be a non-empty string"
+                return
+            }
+        } else if key == "environment" {
+            let value = f.value.as_str()
+            let .Some(environment) = value else {
+                state.error = "dispatch_namespaces outbound environment must be a string"
+                return
+            }
+            if environment.len == 0 {
+                state.error = "dispatch_namespaces outbound environment must be a non-empty string"
+                return
+            }
+        } else if key == "parameters" {
+            if !f.value.is_array() {
+                state.error = "dispatch_namespaces outbound parameters must be an array"
+                return
+            }
+            let elems = f.value.elems()
+            while elems.next(f.value) is .Some(elem) {
+                let value = elem.as_str()
+                let .Some(parameter) = value else {
+                    state.error = "dispatch_namespaces outbound parameters must contain strings"
+                    return
+                }
+                if parameter.len == 0 {
+                    state.error = "dispatch_namespaces outbound parameters must contain non-empty strings"
+                    return
+                }
+            }
+        } else {
+            state.error = "unsupported dispatch_namespaces outbound field ${safe_label(key)}"
+            return
+        }
+    }
+    if !seen_service {
+        state.error = "dispatch_namespaces outbound requires a string service"
+    }
+}
+
+priv fn parse_dispatch_namespaces(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_array() {
+        if state.error.is_empty() { state.error = "dispatch_namespaces must be an array" }
+        return
+    }
+    let elems = node.elems()
+    while elems.next(node) is .Some(elem) {
+        if !state.error.is_empty() { return }
+        if !elem.is_object() {
+            state.error = "dispatch_namespaces entries must be objects"
+            return
+        }
+        let name: Option<str> = .None
+        let seen_binding = false
+        let seen_namespace = false
+        let seen_outbound = false
+        let seen_remote = false
+        let fields = elem.fields()
+        while fields.next(elem) is .Some(f) {
+            if !state.error.is_empty() { return }
+            let key = f.key_str()
+            if key == "binding" {
+                if seen_binding {
+                    state.error = "dispatch_namespaces entry has duplicate binding fields"
+                    return
+                }
+                seen_binding = true
+                let value = f.value.as_str()
+                let .Some(binding_name) = value else {
+                    state.error = "dispatch_namespaces binding must be a string"
+                    return
+                }
+                name = .Some(move binding_name)
+            } else if key == "namespace" {
+                if seen_namespace {
+                    state.error = "dispatch_namespaces entry has duplicate namespace fields"
+                    return
+                }
+                seen_namespace = true
+                let value = f.value.as_str()
+                let .Some(space) = value else {
+                    state.error = "dispatch_namespaces namespace must be a string"
+                    return
+                }
+                if space.len == 0 {
+                    state.error = "dispatch_namespaces namespace must be a non-empty string"
+                    return
+                }
+            } else if key == "outbound" {
+                if seen_outbound {
+                    state.error = "dispatch_namespaces entry has duplicate outbound fields"
+                    return
+                }
+                seen_outbound = true
+                parse_dispatch_outbound(f.value, mut state)
+            } else if key == "remote" {
+                if seen_remote {
+                    state.error = "dispatch_namespaces entry has duplicate remote fields"
+                    return
+                }
+                seen_remote = true
+                if !f.value.is_bool() {
+                    state.error = "dispatch_namespaces remote must be a boolean"
+                    return
+                }
+            } else {
+                state.error = "unsupported dispatch_namespaces field ${safe_label(key)}"
+                return
+            }
+        }
+        if !state.error.is_empty() { return }
+        let .Some(binding_name) = name else {
+            state.error = "dispatch_namespaces entry requires a string binding"
+            return
+        }
+        add_binding(mut state, binding_name, "dispatch")
+    }
+}
