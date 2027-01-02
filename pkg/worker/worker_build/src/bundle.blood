@@ -1,16 +1,5 @@
 namespace worker_build.bundle
 
-// blood run launches a cached executable in the caller's working directory.
-priv fn workspace_root(dir: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
-    let root = dir.clone()
-    while !std.sys.Fs.exists(std.path.join(root, "workspace.blood"))? {
-        let parent = std.path.parent(root) ?? ""
-        if parent.is_empty() || parent == root { fail std.sys.io(.NotFound, "workspace.blood") }
-        root = parent.clone()
-    }
-    root
-}
-
 priv fn valid_entry(name: str) -> bool {
     valid_identifier(name) && !reserved_word(name)
 }
@@ -189,26 +178,6 @@ priv fn build_app(args: Vec<str>, m: Manifest, typed: bool, web: bool) -> u8
         let status: u8 = if typed { check_types(m, parts[0], false)? } else { 0 }
         if status != 0 { status } else { build_locked(parts[0], parts[1], streaming, pull, traced, m, web)? }
     }?
-}
-
-priv fn sources(from: str, to: str) needs { std.sys.Fs } fails { std.sys.IoError } {
-    std.sys.Fs.create_dir(to)?
-    for file in std.sys.Fs.list(from)? {
-        let name = file.name
-        let path = "$from/$name"
-        let kind = std.sys.Fs.lstat(path)?.kind
-        if kind is .Dir {
-            sources(path, "$to/$name")?
-        } else if kind is .File && name.ends_with(".blood") {
-            let _ = std.sys.Fs.copy_file(path, "$to/$name")?
-        }
-    }
-}
-
-priv fn stage_package(from: str, to: str) needs { std.sys.Fs } fails { std.sys.IoError } {
-    std.sys.Fs.create_dir(to)?
-    let _ = std.sys.Fs.copy_file("$from/package.blood", "$to/package.blood")?
-    sources("$from/src", "$to/src")?
 }
 
 // The pinned linker only accepts the broad --allow-undefined. Check its
