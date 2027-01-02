@@ -72,6 +72,9 @@ and their outbound settings. [`src/durable.blood`](src/durable.blood)
 checks that Durable Object bindings refer to a single local class.
 [`src/telemetry.blood`](src/telemetry.blood) parses rate limits, version
 metadata and Analytics Engine datasets.
+[`src/email.blood`](src/email.blood) validates outbound email bindings
+and address restrictions. [`src/workflows.blood`](src/workflows.blood)
+parses a single local Workflow binding and its step limit.
 [`src/names.blood`](src/names.blood) checks that binding names are unique
 and that generated methods do not collide within `Env`, `Vars` or `Secrets`.
 [`src/bindings.blood`](src/bindings.blood) validates the selected bindings

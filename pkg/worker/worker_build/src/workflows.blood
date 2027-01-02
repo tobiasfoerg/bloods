@@ -1,0 +1,146 @@
+namespace worker_build.bundle
+
+priv fn valid_workflow_name(name: str) -> bool {
+    if name.len == 0 || name.len > 64 { return false }
+    for i in 0..name.len {
+        let c = name.byte(i)
+        let first = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || (c >= '0' && c <= '9')
+        let rest = first || c == '-'
+        if i == 0 && !first { return false }
+        if i > 0 && !rest { return false }
+    }
+    true
+}
+
+priv fn parse_workflow_limits(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_object() {
+        state.error = "workflows limits must be an object"
+        return
+    }
+    let fields = node.fields()
+    while fields.next(node) is .Some(f) {
+        let key = f.key_str()
+        if duplicate_key(node, key) {
+            state.error = "workflows limits has duplicate fields"
+            return
+        }
+        if key != "steps" {
+            state.error = "unsupported workflows limits field ${safe_label(key)}"
+            return
+        }
+        let value = f.value.as_u64()
+        let .Some(steps) = value else {
+            state.error = "workflows limits.steps must be a positive integer"
+            return
+        }
+        if steps == 0 || steps > 25000 {
+            state.error = "workflows limits.steps must be between 1 and 25000"
+            return
+        }
+    }
+}
+
+// Legacy `workflows` bindings declare local Workflow classes in Wrangler.
+// Only one local Workflow entry is supported per Worker build; external
+// scripts and unsupported optional fields are rejected explicitly.
+priv fn parse_workflows(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_array() {
+        if state.error.is_empty() { state.error = "workflows must be an array" }
+        return
+    }
+    let elems = node.elems()
+    while elems.next(node) is .Some(elem) {
+        if !state.error.is_empty() { return }
+        if !elem.is_object() {
+            state.error = "workflows entries must be objects"
+            return
+        }
+        let binding: Option<str> = .None
+        let name: Option<str> = .None
+        let class_name: Option<str> = .None
+        let seen_binding = false
+        let seen_name = false
+        let seen_class = false
+        let fields = elem.fields()
+        while fields.next(elem) is .Some(f) {
+            if !state.error.is_empty() { return }
+            let key = f.key_str()
+            if key == "binding" {
+                if seen_binding {
+                    state.error = "workflows entry has duplicate binding fields"
+                    return
+                }
+                seen_binding = true
+                let value = f.value.as_str()
+                let .Some(text) = value else {
+                    state.error = "workflows binding must be a string"
+                    return
+                }
+                binding = .Some(move text)
+            } else if key == "name" {
+                if seen_name {
+                    state.error = "workflows entry has duplicate name fields"
+                    return
+                }
+                seen_name = true
+                let value = f.value.as_str()
+                let .Some(text) = value else {
+                    state.error = "workflows name must be a string"
+                    return
+                }
+                if !valid_workflow_name(text) {
+                    state.error = "workflows name must be 1 to 64 letters, digits, underscores or hyphens"
+                    return
+                }
+                name = .Some(move text)
+            } else if key == "class_name" {
+                if seen_class {
+                    state.error = "workflows entry has duplicate class_name fields"
+                    return
+                }
+                seen_class = true
+                let value = f.value.as_str()
+                let .Some(text) = value else {
+                    state.error = "workflows class_name must be a string"
+                    return
+                }
+                if !valid_class_name(text) {
+                    state.error = "workflows class_name ${safe_label(text)} must be a valid identifier"
+                    return
+                }
+                class_name = .Some(move text)
+            } else if key == "limits" {
+                if duplicate_key(elem, key) {
+                    state.error = "workflows entry has duplicate limits fields"
+                    return
+                }
+                parse_workflow_limits(f.value, mut state)
+            } else if key == "script_name" {
+                state.error = "workflows does not support script_name"
+                return
+            } else {
+                state.error = "unsupported workflows field ${safe_label(key)}"
+                return
+            }
+        }
+        if !state.error.is_empty() { return }
+        let .Some(binding_name) = binding else {
+            state.error = "workflows entry requires a string binding"
+            return
+        }
+        if name is .None {
+            state.error = "workflows entry requires a string name"
+            return
+        }
+        let .Some(local_class) = class_name else {
+            state.error = "workflows entry requires a string class_name"
+            return
+        }
+        if !state.workflow_class.is_empty() {
+            state.error = "workflows supports a single local Workflow class"
+            return
+        }
+        state.workflow_class = local_class.clone()
+        add_binding(mut state, binding_name, "workflow")
+    }
+}
