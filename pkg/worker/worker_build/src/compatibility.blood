@@ -1,0 +1,60 @@
+namespace worker_build.bundle
+
+priv fn valid_date(value: str) -> bool {
+    if value.len != 10 { return false }
+    for i in 0..value.len {
+        let c = value.byte(i)
+        if i == 4 || i == 7 {
+            if c != '-' { return false }
+        } else if c < '0' || c > '9' {
+            return false
+        }
+    }
+    let year: u32 = 0
+    for i in 0..4 { year = year * 10 + (value.byte(i) - '0').to_u32() }
+    let month = (value.byte(5) - '0') * 10 + (value.byte(6) - '0')
+    let day = (value.byte(8) - '0') * 10 + (value.byte(9) - '0')
+    if year == 0 || month == 0 || month > 12 || day == 0 { return false }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    let last: u8 = match month {
+        2 => if leap { 29 } else { 28 },
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+    day <= last
+}
+
+priv fn validate_compatibility(node: std.json.DocNode, mut state: ParseState) {
+    if !state.error.is_empty() { return }
+    if !node.is_object() { return }
+    if duplicate_key(node, "compatibility_date") || duplicate_key(node, "compatibility_flags") {
+        state.error = "duplicate compatibility setting"
+        return
+    }
+    let fields = node.fields()
+    while fields.next(node) is .Some(f) {
+        if f.key_eq("compatibility_date") {
+            let value = f.value.as_str()
+            let .Some(date) = value else {
+                state.error = "compatibility_date must be a string"
+                return
+            }
+            if !valid_date(date) {
+                state.error = "invalid compatibility_date"
+                return
+            }
+        } else if f.key_eq("compatibility_flags") {
+            if !f.value.is_array() {
+                state.error = "compatibility_flags must be an array"
+                return
+            }
+            let elems = f.value.elems()
+            while elems.next(f.value) is .Some(flag) {
+                if !flag.is_str() {
+                    state.error = "compatibility_flags must contain strings"
+                    return
+                }
+            }
+        }
+    }
+}

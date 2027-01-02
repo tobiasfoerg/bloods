@@ -80,8 +80,10 @@ and local connection URLs. [`src/ai.blood`](src/ai.blood) parses Workers AI
 and Vectorize bindings.
 [`src/names.blood`](src/names.blood) checks that binding names are unique
 and that generated methods do not collide within `Env`, `Vars` or `Secrets`.
-[`src/bindings.blood`](src/bindings.blood) validates the selected bindings
-and generates typed accessors and the drift stamp.
+[`src/compatibility.blood`](src/compatibility.blood) validates the compatibility
+date and flags. [`src/bindings.blood`](src/bindings.blood) validates the
+selected bindings and computes the drift stamp.
+[`src/typed.blood`](src/typed.blood) generates typed accessors.
 
 `queues.producers` generates [scoped Queue accessors](../worker/ENV.md).
 `queues.consumers` only subscribes the Worker. Queue binary bodies and
