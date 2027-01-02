@@ -1,0 +1,93 @@
+namespace worker_build.bundle
+
+// The pinned linker only accepts the broad --allow-undefined. Check its
+// actual output before publishing. Section sizes and indices are u32 LEBs.
+priv fn leb(mut reader: std.bytes.Reader) -> Option<u64> {
+    let value: u64 = 0
+    let scale: u64 = 1
+    for i in 0..5 {
+        let .Some(byte) = reader.u8() else { return .None }
+        if i == 4 && byte > 15 { return .None }
+        value += (byte.to_u64() % 128) * scale
+        if byte < 128 { return .Some(value) }
+        scale *= 128
+    }
+    .None
+}
+
+// Review new host imports explicitly when updating the package pin.
+priv fn web_symbols() -> Vec<str> {
+    ["web_length", "web_read", "web_url_new", "web_url_href", "web_url_origin", "web_url_search_params",
+        "web_url_search_params_get", "web_url_search_params_append", "web_headers_new", "web_headers_get",
+        "web_headers_append", "web_headers_set", "web_text_encoder_new", "web_text_encoder_encode"]
+}
+
+priv fn allowed_imports(bytes: [u8], traced: bool, ports: Vec<str>, durable: bool, alarm: bool, web: bool = false) -> bool {
+    let reader = std.bytes.Reader.new(bytes)
+    if reader.u32_le() != .Some(0x6d736100) || reader.u32_le() != .Some(1) { return false }
+    let seen = false
+    // The pinned linker emits MVP function types. Selected synchronous
+    // ports are (i64 invocation[, i32 index/status]) -> void.
+    let signatures: Vec<u8> = []
+    while !reader.is_empty() {
+        let .Some(id) = reader.u8() else { return false }
+        let .Some(size) = leb(mut reader) else { return false }
+        let .Some(section) = reader.take(size) else { return false }
+        if id == 1 && !ports.is_empty() {
+            if seen || !signatures.is_empty() { return false }
+            let types = std.bytes.Reader.new(section)
+            let .Some(count) = leb(mut types) else { return false }
+            for _ in 0..count {
+                if types.u8() != .Some(0x60) { return false }
+                let .Some(inputs) = leb(mut types) else { return false }
+                let .Some(args) = types.take(inputs) else { return false }
+                let .Some(outputs) = leb(mut types) else { return false }
+                if types.take(outputs).is_none() { return false }
+                let arity: u8 = if outputs != 0 { 0 } else if std.bytes.eq(args, b"\x7e") { 1 }
+                    else if std.bytes.eq(args, b"\x7e\x7f") { 2 } else { 0 }
+                signatures.push(arity)
+            }
+            if !types.is_empty() { return false }
+        }
+        if id != 2 { continue }
+        if seen { return false }
+        seen = true
+        let imports = std.bytes.Reader.new(section)
+        let .Some(count) = leb(mut imports) else { return false }
+        let allowed: Vec<str> = ["blood_console_write", "blood_wait_until", "blood_pass_through", "blood_env_read",
+            "blood_now_ms", "blood_abort_schedule", "blood_request_id", "blood_watch_request", "blood_retain_controller",
+            "blood_delivery", "blood_email_reject", "blood_analytics_write"]
+        for port in ports { allowed.push(port.clone()) }
+        if web { for name in web_symbols() { allowed.push(name.clone()) } }
+        if durable {
+            allowed.push("blood_object_id")
+            allowed.push("blood_object_save")
+            allowed.push("blood_object_storage")
+            if alarm { allowed.push("blood_object_alarm") }
+        }
+        if traced {
+            for name in ["blood_log_record", "blood_span_start", "blood_span_end"] {
+                allowed.push(name.clone())
+            }
+        }
+        if count > allowed.len() { return false }
+        let used: Vec<str> = []
+        for _ in 0..count {
+            let .Some(module) = imports.take(4) else { return false }
+            if !std.bytes.eq(module, b"\x03env") { return false }
+            let .Some(n) = leb(mut imports) else { return false }
+            let .Some(raw) = imports.take(n) else { return false }
+            let .Ok(name) = try std.text.from_utf8_slice(raw) else { return false }
+            if !allowed.contains(name) || used.contains(name) { return false }
+            if imports.u8() != .Some(0) { return false }
+            let .Some(index) = leb(mut imports) else { return false }
+            if ports.contains(name) {
+                let arity: u8 = if name == "blood_d1_prepare" || name == "blood_d1_bind" { 2 } else { 1 }
+                if signatures.get_cloned(index) != .Some(arity) { return false }
+            }
+            used.push(move name)
+        }
+        if !imports.is_empty() { return false }
+    }
+    true
+}
