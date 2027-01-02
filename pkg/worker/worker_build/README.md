@@ -70,6 +70,8 @@ KV, R2, D1, Secrets Store, service bindings, queues and assets.
 [`src/dispatch.blood`](src/dispatch.blood) validates dispatch namespaces
 and their outbound settings. [`src/durable.blood`](src/durable.blood)
 checks that Durable Object bindings refer to a single local class.
+[`src/telemetry.blood`](src/telemetry.blood) parses rate limits, version
+metadata and Analytics Engine datasets.
 [`src/names.blood`](src/names.blood) checks that binding names are unique
 and that generated methods do not collide within `Env`, `Vars` or `Secrets`.
 [`src/bindings.blood`](src/bindings.blood) validates the selected bindings

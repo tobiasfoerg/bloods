@@ -1,0 +1,270 @@
+namespace worker_build.bundle
+
+priv fn positive_decimal(value: str) -> bool {
+    if value.len == 0 { return false }
+    let nonzero = false
+    for i in 0..value.len {
+        let c = value.byte(i)
+        if c < '0' || c > '9' { return false }
+        if c != '0' { nonzero = true }
+    }
+    nonzero
+}
+
+priv fn parse_ratelimit_simple(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_object() {
+        if state.error.is_empty() { state.error = "ratelimits simple must be an object" }
+        return
+    }
+    let limit: Option<u64> = .None
+    let period: Option<u64> = .None
+    let seen_limit = false
+    let seen_period = false
+    let fields = node.fields()
+    while fields.next(node) is .Some(f) {
+        if !state.error.is_empty() { return }
+        let key = f.key_str()
+        if key == "limit" {
+            if seen_limit {
+                state.error = "ratelimits.simple has duplicate limit fields"
+                return
+            }
+            seen_limit = true
+            let value = f.value.as_u64()
+            let .Some(n) = value else {
+                state.error = "ratelimits simple.limit must be a positive integer"
+                return
+            }
+            if n == 0 {
+                state.error = "ratelimits simple.limit must be a positive integer"
+                return
+            }
+            limit = .Some(n)
+        } else if key == "period" {
+            if seen_period {
+                state.error = "ratelimits.simple has duplicate period fields"
+                return
+            }
+            seen_period = true
+            let value = f.value.as_u64()
+            let .Some(n) = value else {
+                state.error = "ratelimits simple.period must be 10 or 60"
+                return
+            }
+            if n != 10 && n != 60 {
+                state.error = "ratelimits simple.period must be 10 or 60"
+                return
+            }
+            period = .Some(n)
+        } else {
+            state.error = "unsupported ratelimits.simple field ${safe_label(key)}"
+            return
+        }
+    }
+    if limit is .None {
+        state.error = "ratelimits simple requires a limit"
+        return
+    }
+    if period is .None {
+        state.error = "ratelimits simple requires a period"
+    }
+}
+
+priv fn parse_version_metadata(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_object() {
+        if state.error.is_empty() { state.error = "version_metadata must be an object" }
+        return
+    }
+    let binding: Option<str> = .None
+    let seen_binding = false
+    let fields = node.fields()
+    while fields.next(node) is .Some(f) {
+        if !state.error.is_empty() { return }
+        let key = f.key_str()
+        if key == "binding" {
+            if seen_binding {
+                state.error = "version_metadata has duplicate binding fields"
+                return
+            }
+            seen_binding = true
+            let value = f.value.as_str()
+            let .Some(name) = value else {
+                state.error = "version_metadata binding must be a string"
+                return
+            }
+            binding = .Some(move name)
+        } else {
+            state.error = "unsupported version_metadata field ${safe_label(key)}"
+            return
+        }
+    }
+    let .Some(name) = binding else {
+        state.error = "version_metadata requires a string binding"
+        return
+    }
+    add_binding(mut state, name, "version_metadata")
+}
+
+priv fn parse_ratelimits(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_array() {
+        if state.error.is_empty() { state.error = "ratelimits must be an array" }
+        return
+    }
+    let elems = node.elems()
+    while elems.next(node) is .Some(elem) {
+        if !state.error.is_empty() { return }
+        if !elem.is_object() {
+            state.error = "ratelimits entries must be objects"
+            return
+        }
+        let name: Option<str> = .None
+        let namespace_id: Option<str> = .None
+        let seen_name = false
+        let seen_namespace = false
+        let seen_simple = false
+        let seen_scope = false
+        let fields = elem.fields()
+        while fields.next(elem) is .Some(f) {
+            if !state.error.is_empty() { return }
+            let key = f.key_str()
+            if key == "name" {
+                if seen_name {
+                    state.error = "ratelimits entry has duplicate name fields"
+                    return
+                }
+                seen_name = true
+                let value = f.value.as_str()
+                let .Some(binding_name) = value else {
+                    state.error = "ratelimits name must be a string"
+                    return
+                }
+                name = .Some(move binding_name)
+            } else if key == "namespace_id" {
+                if seen_namespace {
+                    state.error = "ratelimits entry has duplicate namespace_id fields"
+                    return
+                }
+                seen_namespace = true
+                let value = f.value.as_str()
+                let .Some(id) = value else {
+                    state.error = "ratelimits namespace_id must be a string"
+                    return
+                }
+                if !positive_decimal(id) {
+                    state.error = "ratelimits namespace_id must be a positive integer"
+                    return
+                }
+                namespace_id = .Some(move id)
+            } else if key == "simple" {
+                if seen_simple {
+                    state.error = "ratelimits entry has duplicate simple fields"
+                    return
+                }
+                seen_simple = true
+                parse_ratelimit_simple(f.value, mut state)
+            } else if key == "scope" {
+                if seen_scope {
+                    state.error = "ratelimits entry has duplicate scope fields"
+                    return
+                }
+                seen_scope = true
+                let value = f.value.as_str()
+                let .Some(scope) = value else {
+                    state.error = "ratelimits scope must be \"global\""
+                    return
+                }
+                if scope != "global" {
+                    state.error = "ratelimits scope must be \"global\""
+                    return
+                }
+            } else {
+                state.error = "unsupported ratelimits field ${safe_label(key)}"
+                return
+            }
+        }
+        if !state.error.is_empty() { return }
+        let .Some(binding_name) = name else {
+            state.error = "ratelimits entry requires a string name"
+            return
+        }
+        let .Some(_) = namespace_id else {
+            state.error = "ratelimits entry requires a string namespace_id"
+            return
+        }
+        if !seen_simple {
+            state.error = "ratelimits entry requires a simple object"
+            return
+        }
+        add_binding(mut state, binding_name, "ratelimit")
+    }
+}
+
+priv fn parse_analytics_engine_datasets(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_array() {
+        if state.error.is_empty() { state.error = "analytics_engine_datasets must be an array" }
+        return
+    }
+    let elems = node.elems()
+    while elems.next(node) is .Some(elem) {
+        if !state.error.is_empty() { return }
+        if !elem.is_object() {
+            state.error = "analytics_engine_datasets entries must be objects"
+            return
+        }
+        let binding: Option<str> = .None
+        let seen_binding = false
+        let seen_dataset = false
+        let seen_remote = false
+        let fields = elem.fields()
+        while fields.next(elem) is .Some(f) {
+            if !state.error.is_empty() { return }
+            let key = f.key_str()
+            if key == "binding" {
+                if seen_binding {
+                    state.error = "analytics_engine_datasets entry has duplicate binding fields"
+                    return
+                }
+                seen_binding = true
+                let value = f.value.as_str()
+                let .Some(name) = value else {
+                    state.error = "analytics_engine_datasets binding must be a string"
+                    return
+                }
+                binding = .Some(move name)
+            } else if key == "dataset" {
+                if seen_dataset {
+                    state.error = "analytics_engine_datasets entry has duplicate dataset fields"
+                    return
+                }
+                seen_dataset = true
+                let value = f.value.as_str()
+                let .Some(dataset) = value else {
+                    state.error = "analytics_engine_datasets dataset must be a non-empty string"
+                    return
+                }
+                if dataset.len == 0 {
+                    state.error = "analytics_engine_datasets dataset must be a non-empty string"
+                    return
+                }
+            } else if key == "remote" {
+                if seen_remote {
+                    state.error = "analytics_engine_datasets entry has duplicate remote fields"
+                    return
+                }
+                seen_remote = true
+                if !f.value.is_bool() {
+                    state.error = "analytics_engine_datasets remote must be a boolean"
+                    return
+                }
+            } else {
+                state.error = "unsupported analytics_engine_datasets field ${safe_label(key)}"
+                return
+            }
+        }
+        let .Some(binding_name) = binding else {
+            state.error = "analytics_engine_datasets entry requires a string binding"
+            return
+        }
+        add_binding(mut state, binding_name, "analytics")
+    }
+}
