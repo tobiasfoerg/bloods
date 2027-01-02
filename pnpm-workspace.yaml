@@ -1,6 +1,6 @@
 packages:
-  - "workers"
-  - "workers/examples/*"
+  - "pkg/worker"
+  - "pkg/worker/examples/*"
 
 # Wrangler uses the platform binaries from the frozen dependency graph.
 allowBuilds:

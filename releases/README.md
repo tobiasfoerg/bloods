@@ -26,10 +26,10 @@ without an inherited version. The first feature proposes 0.1.0; the planner
 writes the manifest version, changelog and version record together. Verify
 `bash ci/portable.sh` on the candidate before requesting publication.
 
-`workers-vX.Y.Z` covers the entire `workers/` tree: the SDK in
-`workers/pkg/worker`, the builder CLI in `workers/pkg/worker_build`, the
-benchmark pilot in `workers/bench/pilot`, all workspace examples under
-`workers/examples/`, plus fixtures, tests, benchmarks, package tooling and
+`workers-vX.Y.Z` covers the entire `pkg/worker/` tree: the SDK in
+`pkg/worker/worker`, the builder CLI in `pkg/worker/worker_build`, the
+benchmark pilot in `pkg/worker/bench/pilot`, all workspace examples under
+`pkg/worker/examples/`, plus fixtures, tests, benchmarks, package tooling and
 documentation. The pilot runs in a disposable workspace and has no release
 version. Workers starts without an inherited version. The first feature
 proposes 0.1.0 for the two SDK packages and 18 examples. The planner writes
@@ -100,8 +100,8 @@ A mixed change can produce several independent PRs. Shared files such as
 `.github/`) and the release registry require all checks and review.
 The Web family README, generator, WPT suite and Rust benchmark under
 `pkg/web/` request `web_sys` review without advancing its version.
-Changes under `workers/pkg/` or `workers/examples/` must match a registered
-workspace member; the rest of `workers/` belongs to the Workers component.
+The SDK, builder and examples under `pkg/worker/` must match registered
+workspace members. Workers also owns its family documentation and tooling.
 Workers-owned tests, fixtures and benchmarks are direct Workers changes, while
 shared CI that invokes them requires review by every component. A component
 change also requests review by its transitive

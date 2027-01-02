@@ -182,99 +182,99 @@ importers:
         specifier: 24.5.0
         version: 24.5.0
 
-  workers: {}
+  pkg/worker: {}
 
-  workers/examples/ai-vectorize: {}
+  pkg/worker/examples/ai-vectorize: {}
 
-  workers/examples/basic:
+  pkg/worker/examples/basic:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/d1:
+  pkg/worker/examples/d1:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/dispatch: {}
+  pkg/worker/examples/dispatch: {}
 
-  workers/examples/environment:
+  pkg/worker/examples/environment:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/events:
+  pkg/worker/examples/events:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/fetchers:
+  pkg/worker/examples/fetchers:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/hyperdrive:
+  pkg/worker/examples/hyperdrive:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/kv:
+  pkg/worker/examples/kv:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/objects:
+  pkg/worker/examples/objects:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/proxy:
+  pkg/worker/examples/proxy:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/r2:
+  pkg/worker/examples/r2:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/rpc:
+  pkg/worker/examples/rpc:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/rpc-server:
+  pkg/worker/examples/rpc-server:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/send-email: {}
+  pkg/worker/examples/send-email: {}
 
-  workers/examples/sockets:
+  pkg/worker/examples/sockets:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/telemetry:
+  pkg/worker/examples/telemetry:
     devDependencies:
       wrangler:
         specifier: 4.177.0
         version: 4.177.0(@types/node@26.6.12)(vitest@5.1.2)
 
-  workers/examples/workflows:
+  pkg/worker/examples/workflows:
     devDependencies:
       wrangler:
         specifier: 4.177.0
