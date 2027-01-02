@@ -67,7 +67,7 @@ and notifications. [main.blood](../examples/glass-starter/main.blood) provides
 - **Just need colors?** Read `glass.snapshot()` and pass it to `glass.ink`,
   `glass.surface` or `glass.accent`. Sample again to pick up changes.
 - **Live window?** Keep the [window and subscription](../examples/glass-starter/desktop.blood).
-  Replace the [preview](starter.blood) with your own model, `draw` and `on`.
+  Replace the [preview](src/starter.blood) with your own model, `draw` and `on`.
   The preview uses `on_in` with the scoped root ID under `View.scope`.
 
 | Need               | API and ownership                                                                                                                                                                                                                       |
@@ -228,7 +228,7 @@ If watch setup or draining fails, `refresh` still uses a successful sample.
 If sampling fails, it keeps the previous snapshot and retires the watch.
 In either case `subscribe` retries every two seconds until the watch and
 sample both succeed. Healthy windows use `Shell.fd` alone. Close Runner
-before `glass.watch_stop()`. See [subscription.blood](subscription.blood).
+before `glass.watch_stop()`. See [subscription.blood](src/subscription.blood).
 
 `glass.mac_snapshot` captures `NSApplication.effectiveAppearance` once on the
 main thread and resolves the dark flag and all six colors from that one dynamic
@@ -241,7 +241,7 @@ appearance, and this package adds no app-wide override. If some other code
 explicitly sets `NSApp.appearance`, the snapshot reflects that effective
 appearance, not the hidden OS value.
 
-The [Blood adapter](macos_native.blood) reads AppKit properties, installs
+The [Blood adapter](src/macos_native.blood) reads AppKit properties, installs
 observers, and writes to a private non-blocking pipe. It never writes user
 defaults or persists data. Off-main-thread calls return
 `glass.Prefs {}` / `false` / `-1` instead of touching AppKit.
@@ -274,8 +274,8 @@ it immediately after the field argument to `glass.navigation`. Route
 edits through `s.composition.edit(mut s.query, edit)`. For Clear, call
 `s.composition.clear_and_focus(mut s.query, mut cmds, field_id)`.
 Call `s.composition.reset()` when leaving the search or
-replacing its contents externally. See [the starter](starter.blood) and
-[a standalone navigation test](navigation_tests.blood).
+replacing its contents externally. See [the starter](src/starter.blood) and
+[a standalone navigation test](src/navigation_tests.blood).
 
 Blood keeps active preedit in the scene. The guard mirrors up to 1,024
 UTF-8 bytes per field, matching the native host buffer. Pressing Clear
@@ -290,11 +290,11 @@ existing query is preserved.
 
 ## Verification
 
-[Interaction tests](interaction_tests.blood) exercise real headless scenes,
+[Interaction tests](src/interaction_tests.blood) exercise real headless scenes,
 including cancelled presses, disabled actions, keyboard activation, scroll
-restoration and material declarations. [Starter tests](starter_tests.blood)
+restoration and material declarations. [Starter tests](src/starter_tests.blood)
 cover the pure starter preview's preedit, commit, Clear, history, slider reset
-and picker cancellation. [Host tests](macos_tests.blood) cover the pure
+and picker cancellation. [Host tests](src/macos_tests.blood) cover the pure
 flag/color mapping, `map_colors` and legacy `map`, fallback behavior, and real
 AppKit calls. The starter smoke checks the live snapshot and watcher,
 then activates Appearance at 560 × 360 offscreen and checks focus and the form.
