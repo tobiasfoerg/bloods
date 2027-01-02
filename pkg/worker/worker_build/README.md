@@ -22,9 +22,14 @@ arguments and handles binding generation and verification.
 [`src/staging.blood`](src/staging.blood) locates the workspace and copies
 the manifests and Blood sources for `web_sys`, `router`, `worker` and the
 consumer into a temporary workspace. It copies no lockfile and uses no
-package cache. [`src/bundle.blood`](src/bundle.blood) discovers handler hooks,
-generates the entry using the [adapter templates](templates/) and fills in
-the host calls in [`runtime/entrypoint.mjs`](runtime/entrypoint.mjs).
+package cache.
+
+[`src/hooks.blood`](src/hooks.blood) asks the compiler which handlers and
+resume hooks the consumer defines. [`src/sections.blood`](src/sections.blood)
+selects the marked sections of the [adapter templates](templates/) and
+[JavaScript runtime](runtime/entrypoint.mjs) for the enabled features.
+[`src/bundle.blood`](src/bundle.blood) generates the entry, compiles it to
+Wasm and fills in the host calls.
 Before publishing the build, [`src/imports.blood`](src/imports.blood)
 checks the linked Wasm import names and the signatures of selected ports.
 Wrangler loads `build/entrypoint.mjs` alongside `build/worker.wasm`.

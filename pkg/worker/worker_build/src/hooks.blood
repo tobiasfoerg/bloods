@@ -1,0 +1,51 @@
+namespace worker_build.bundle
+
+// Ask the pinned compiler about the consumer, including multi-file
+// consumers. Only exact sibling names become direct, typechecked calls.
+priv fn fetch_hooks(app: str, fetch: str, workflow: bool) -> Vec<str>
+    needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let compiler = std.sys.Env.var("BLOOD_BIN") ?? "blood"
+    let fetch_cmd = std.sys.command(compiler)
+    fetch_cmd.args = ["map", "--sig", "--all", "--kind", "fn", "$app.$fetch*"]
+    fetch_cmd.stderr = .Null
+    let fetch_result = std.sys.Process.run_status(fetch_cmd)?
+    let names: Vec<str> = []
+    let lines: Vec<str> = []
+    for line in fetch_result.stdout.lines() { lines.push(line.clone()) }
+    if workflow {
+        let workflow_cmd = std.sys.command(compiler)
+        workflow_cmd.args = ["map", "--sig", "--all", "--kind", "fn", "$app.workflow*"]
+        workflow_cmd.stderr = .Null
+        let workflow_result = std.sys.Process.run_status(workflow_cmd)?
+        for line in workflow_result.stdout.lines() { lines.push(line.clone()) }
+    }
+    let inputs = ["worker.ResourceEvent", "worker.R2Event", "worker.D1Event", "worker.SecretEvent",
+        "worker.QueueEvent", "worker.RpcEvent", "worker.RateLimitEvent", "worker.SendEmailEvent",
+        "worker.QueueMetricsEvent", "worker.AiEvent", "worker.WorkflowEvent"]
+    for line in lines {
+        if line.contains("fn $app.$fetch") || line.contains("fn $app.workflow") {
+            let .Ok(at) = try line.find("fn $app.") else { continue }
+            let .Ok(end) = try line.find("(") else { continue }
+            if end <= at + 3 { continue }
+            let name = line[at + 3..end]
+            names.push(name.clone())
+            if name != "$app.${fetch}_resume" && name != "$app.workflow_step_resume" { continue }
+        } else { continue }
+        for input in inputs {
+            if line.contains(": $input,") && !names.contains(input) { names.push(input.clone()) }
+        }
+    }
+    let found = names.contains("$app.$fetch")
+    for kind in triggers() {
+        if names.contains("$app.${fetch}_$kind") { found = true }
+    }
+    if workflow && names.contains("$app.workflow_run") { found = true }
+    let fetch_ok = fetch_result.status is .Code { code: 0 }
+    if !found || (!fetch_ok && !names.contains("$app.workflow_run")) {
+        std.sys.Stdio.eprintln("Could not resolve Fetch handler $app.$fetch or workflow siblings")
+        fail std.sys.io(.Invalid, "$app.$fetch")
+    }
+    names
+}
+
+priv fn triggers() -> Vec<str> { ["queue", "scheduled", "email", "tail", "trace", "tail_stream", "test"] }
