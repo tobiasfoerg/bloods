@@ -62,6 +62,11 @@ to result decoding and must never be logged or included in a resume event.
 
 ## Generated bindings
 
+[`src/config.blood`](src/config.blood) reads the Wrangler JSON or JSONC file,
+selects the environment and loads [binding aliases](#binding-aliases).
+[`src/bindings.blood`](src/bindings.blood) validates the selected bindings
+and generates typed accessors and the drift stamp.
+
 `queues.producers` generates [scoped Queue accessors](../worker/ENV.md).
 `queues.consumers` only subscribes the Worker. Queue binary bodies and
 `Queue.metrics()` use the existing producer selector and step family 253;
