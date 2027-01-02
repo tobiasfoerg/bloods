@@ -64,6 +64,8 @@ to result decoding and must never be logged or included in a resume event.
 
 [`src/config.blood`](src/config.blood) reads the Wrangler JSON or JSONC file,
 selects the environment and loads [binding aliases](#binding-aliases).
+[`src/names.blood`](src/names.blood) checks that binding names are unique
+and that generated methods do not collide within `Env`, `Vars` or `Secrets`.
 [`src/bindings.blood`](src/bindings.blood) validates the selected bindings
 and generates typed accessors and the drift stamp.
 
