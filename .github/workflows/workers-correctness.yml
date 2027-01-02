@@ -86,7 +86,7 @@ jobs:
           test "$(blood --version | awk '{print $2}')" = 0.0.30
           test "$(pnpm --version)" = 12.5.1
           pnpm install --frozen-lockfile --ignore-scripts
-          test "$(pnpm --dir workers exec node --version)" = v24.24.0
+          test "$(pnpm --dir pkg/worker exec node --version)" = v24.24.0
       - name: Check generated bindings, local workerd and Git consumption
         if: matrix.suite == 'sdk'
         run: bash ci/workers.sh
