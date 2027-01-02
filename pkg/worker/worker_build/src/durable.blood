@@ -1,0 +1,106 @@
+namespace worker_build.bundle
+
+// Local Durable Object bindings only. Wrangler stores these entries under
+// durable_objects.bindings with `name` and `class_name`; external scripts,
+// remote namespaces and multiple local classes are rejected explicitly.
+priv fn parse_durable_bindings(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_array() {
+        if state.error.is_empty() { state.error = "durable_objects.bindings must be an array" }
+        return
+    }
+    let elems = node.elems()
+    while elems.next(node) is .Some(elem) {
+        if !state.error.is_empty() { return }
+        if !elem.is_object() {
+            state.error = "durable_objects.bindings entries must be objects"
+            return
+        }
+        let name: Option<str> = .None
+        let class_name: Option<str> = .None
+        let seen_name = false
+        let seen_class = false
+        let fields = elem.fields()
+        while fields.next(elem) is .Some(f) {
+            if !state.error.is_empty() { return }
+            let key = f.key_str()
+            if key == "name" {
+                if seen_name {
+                    state.error = "durable_objects.bindings entry has duplicate name fields"
+                    return
+                }
+                seen_name = true
+                let value = f.value.as_str()
+                let .Some(binding_name) = value else {
+                    state.error = "durable_objects.bindings name must be a string"
+                    return
+                }
+                name = .Some(move binding_name)
+            } else if key == "class_name" {
+                if seen_class {
+                    state.error = "durable_objects.bindings entry has duplicate class_name fields"
+                    return
+                }
+                seen_class = true
+                let value = f.value.as_str()
+                let .Some(local_class) = value else {
+                    state.error = "durable_objects.bindings class_name must be a string"
+                    return
+                }
+                class_name = .Some(move local_class)
+            } else if key == "script_name" {
+                state.error = "durable_objects.bindings does not support script_name"
+                return
+            } else if key == "remote" {
+                state.error = "durable_objects.bindings does not support remote"
+                return
+            } else if key == "environment" {
+                state.error = "durable_objects.bindings does not support environment"
+                return
+            } else {
+                state.error = "unsupported durable_objects.bindings field ${safe_label(key)}"
+                return
+            }
+        }
+        let .Some(binding_name) = name else {
+            state.error = "durable_objects.bindings entry requires a string name"
+            return
+        }
+        let .Some(local_class) = class_name else {
+            state.error = "durable_objects.bindings entry requires a string class_name"
+            return
+        }
+        if !valid_class_name(local_class) {
+            state.error = "durable_objects.bindings class_name ${safe_label(local_class)} must be a valid identifier"
+            return
+        }
+        if state.durable_class.is_empty() {
+            state.durable_class = local_class.clone()
+        } else if state.durable_class != local_class {
+            state.error = "durable_objects supports a single local class_name; found multiple (${safe_label(state.durable_class)} and ${safe_label(local_class)})"
+            return
+        }
+        add_binding(mut state, binding_name, "durable")
+    }
+}
+
+priv fn parse_durable_objects(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_object() {
+        if state.error.is_empty() { state.error = "durable_objects must be an object" }
+        return
+    }
+    let fields = node.fields()
+    while fields.next(node) is .Some(f) {
+        if !state.error.is_empty() { return }
+        let key = f.key_str()
+        if duplicate_key(node, key) {
+            state.error = "duplicate durable_objects.${safe_label(key)}"
+            return
+        }
+        if key == "bindings" {
+            parse_durable_bindings(f.value, mut state)
+        } else if key != "code_update_strategy" {
+            state.error = "unsupported durable_objects field ${safe_label(key)}"
+            return
+        }
+    }
+}
