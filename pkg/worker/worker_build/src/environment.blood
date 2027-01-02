@@ -1,0 +1,66 @@
+namespace worker_build.bundle
+
+priv fn json_kind_label(node: std.json.DocNode) -> str {
+    if node.is_null() { return "null" }
+    if node.is_bool() { return "boolean" }
+    if node.is_number() { return "number" }
+    if node.is_array() { return "array" }
+    if node.is_object() { return "object" }
+    "JSON"
+}
+
+priv fn parse_vars(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_object() {
+        if state.error.is_empty() { state.error = "vars must be an object" }
+        return
+    }
+    let fields = node.fields()
+    while fields.next(node) is .Some(f) {
+        if !state.error.is_empty() { return }
+        let name = f.key_str()
+        if duplicate_key(node, name) {
+            state.error = "duplicate variable ${safe_label(name)}"
+            return
+        }
+        if f.value.is_str() {
+            add_binding(mut state, name, "var")
+        } else if f.value.is_object() || f.value.is_array() {
+            add_binding(mut state, name, "var_json")
+        } else {
+            state.warnings.push("unsupported var ${safe_label(name)} (${json_kind_label(f.value)})")
+        }
+    }
+}
+
+priv fn parse_secrets(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_object() {
+        if state.error.is_empty() { state.error = "secrets must be an object" }
+        return
+    }
+    if duplicate_key(node, "required") {
+        state.error = "duplicate secrets.required"
+        return
+    }
+    let fields = node.fields()
+    while fields.next(node) is .Some(f) {
+        if !state.error.is_empty() { return }
+        if f.key_eq("required") {
+            if !f.value.is_array() {
+                state.error = "secrets.required must be an array"
+                return
+            }
+            let elems = f.value.elems()
+            while elems.next(f.value) is .Some(elem) {
+                if !state.error.is_empty() { return }
+                let value = elem.as_str()
+                let .Some(name) = value else {
+                    state.error = "secrets.required must contain strings"
+                    return
+                }
+                add_binding(mut state, name, "secret_value")
+            }
+        } else {
+            state.warnings.push("unsupported secrets field ${safe_label(f.key_str())}")
+        }
+    }
+}

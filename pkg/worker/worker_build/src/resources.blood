@@ -1,0 +1,117 @@
+namespace worker_build.bundle
+
+priv fn parse_binding_array(node: std.json.DocNode, family: str, key: str, mut state: ParseState) {
+    if !node.is_array() {
+        if state.error.is_empty() { state.error = "${key} must be an array" }
+        return
+    }
+    let elems = node.elems()
+    while elems.next(node) is .Some(elem) {
+        if !state.error.is_empty() { return }
+        if !elem.is_object() {
+            state.error = "${key} entries must be objects"
+            return
+        }
+        let binding: Option<str> = .None
+        let seen_binding = false
+        let fields = elem.fields()
+        while fields.next(elem) is .Some(f) {
+            if f.key_eq("binding") {
+                if seen_binding {
+                    state.error = "${key} entry has duplicate binding fields"
+                    return
+                }
+                seen_binding = true
+                let value = f.value.as_str()
+                let .Some(name) = value else {
+                    state.error = "${key} binding must be a string"
+                    return
+                }
+                binding = .Some(move name)
+            }
+        }
+        if binding is .None {
+            state.error = "${key} entry requires a string binding"
+            return
+        }
+        let .Some(name) = binding else { return }
+        add_binding(mut state, name, family)
+    }
+}
+
+// A consumer subscribes the Worker to an event. Only producers expose Env
+// bindings. Validate queue names here but keep them out of the manifest.
+priv fn parse_queues(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_object() {
+        state.error = "queues must be an object"
+        return
+    }
+    let fields = node.fields()
+    while fields.next(node) is .Some(f) {
+        if !state.error.is_empty() { return }
+        let key = f.key_str()
+        if duplicate_key(node, key) {
+            state.error = "duplicate queues.${safe_label(key)}"
+            return
+        }
+        if key != "producers" && key != "consumers" {
+            state.warnings.push("unsupported queues field ${safe_label(key)}")
+            continue
+        }
+        if !f.value.is_array() {
+            state.error = "queues.$key must be an array"
+            return
+        }
+        let entries = f.value.elems()
+        while entries.next(f.value) is .Some(entry) {
+            if !entry.is_object() {
+                state.error = "queues.$key entries must be objects"
+                return
+            }
+            if duplicate_key(entry, "queue") {
+                state.error = "queues.$key entry has duplicate queue fields"
+                return
+            }
+            let queue = first_field_string(entry, "queue") ?? ""
+            if queue.trim().is_empty() {
+                state.error = "queues.$key entry requires a non-empty string queue"
+                return
+            }
+            if key == "consumers" && entry.get("binding").is_some() {
+                state.error = "queues.consumers entries cannot declare a binding"
+                return
+            }
+        }
+        if key == "producers" {
+            parse_binding_array(f.value, "queue", "queues.producers", mut state)
+        }
+    }
+}
+
+priv fn parse_assets(node: std.json.DocNode, mut state: ParseState) {
+    if !node.is_object() {
+        if state.error.is_empty() { state.error = "assets must be an object" }
+        return
+    }
+    let binding: Option<str> = .None
+    let seen_binding = false
+    let fields = node.fields()
+    while fields.next(node) is .Some(f) {
+        if !state.error.is_empty() { return }
+        if f.key_eq("binding") {
+            if seen_binding {
+                state.error = "assets has duplicate binding fields"
+                return
+            }
+            seen_binding = true
+            let value = f.value.as_str()
+            let .Some(name) = value else {
+                state.error = "assets binding must be a string"
+                return
+            }
+            binding = .Some(move name)
+        }
+    }
+    let .Some(name) = binding else { return }
+    add_binding(mut state, name, "assets")
+}
