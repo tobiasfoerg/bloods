@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { affected, smoke, smokePairs } from "../bench/ci/scope.mjs";
 import { summarize } from "../bench/paired.mjs";
 import { cases, sampleCount } from "../bench/workload.mjs";
@@ -70,7 +70,52 @@ test("git plan includes earlier changes, renames, deletions and rejects symlinks
   }
 });
 
-test("cross-layout renames keep affected scope through the git plan", (t) => {
+const builder = "pkg/worker/worker_build";
+const oldKv = `${builder}/kv.blood.in`;
+const newKv = `${builder}/templates/kv.blood.in`;
+const runtime = `${builder}/runtime/entrypoint.mjs`;
+
+test("builder templates and runtime keep their scope before, during and after a move", () => {
+  const all = [...cases.keys()];
+  const kv = all.filter((id) => /^(get|use|chain)-/.test(id));
+  assert.equal(kv.length, 18);
+  assert.equal(all.length, 24);
+  const templates = [
+    "abort",
+    "cache",
+    "console",
+    "d1",
+    "delivery",
+    "email",
+    "entry",
+    "head",
+    "kv",
+    "native",
+    "object_storage",
+    "ports",
+    "r2",
+    "resume",
+    "rpc",
+    "socket",
+    "structured",
+    "transport",
+    "workflow",
+  ];
+  const moves = templates.map((name) => [
+    `${builder}/${name}.blood.in`,
+    `${builder}/templates/${name}.blood.in`,
+  ]);
+  moves.push([`${builder}/entrypoint.mjs`, runtime]);
+  for (const [from, to] of moves) {
+    const expected = from === oldKv ? kv : all;
+    for (const paths of [[from], [to], [from, to], [to, from]]) {
+      assert.deepEqual(affected(paths), expected, paths.join(" → "));
+    }
+  }
+  assert.deepEqual(affected(moves.flat()), all);
+});
+
+function renamePlan(t, from, to) {
   const cwd = scratch(t);
   const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
   git("init", "-q");
@@ -79,22 +124,31 @@ test("cross-layout renames keep affected scope through the git plan", (t) => {
     git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "test");
     return git("rev-parse", "HEAD");
   };
-  mkdirSync(join(cwd, "pkg/web_sys/src"), { recursive: true });
-  writeFileSync(join(cwd, json), "source");
+  mkdirSync(join(cwd, dirname(from)), { recursive: true });
+  writeFileSync(join(cwd, from), "source");
   const base = commit();
-  const moved = "pkg/web/web_sys/src/json_response.blood";
-  mkdirSync(join(cwd, "pkg/web/web_sys/src"), { recursive: true });
-  renameSync(join(cwd, json), join(cwd, moved));
+  mkdirSync(join(cwd, dirname(to)), { recursive: true });
+  renameSync(join(cwd, from), join(cwd, to));
   const head = commit();
   git("checkout", "-q", base);
-  const workers = join(cwd, "workers");
-  mkdirSync(workers);
+  const workers = join(cwd, "pkg/worker");
+  mkdirSync(workers, { recursive: true });
   const output = join(cwd, "output");
   execFileSync(process.execPath, [resolve("bench/ci/measure.mjs"), "plan"], {
     cwd: workers,
     env: { ...process.env, BENCH_BASE: base, BENCH_HEAD: head, GITHUB_OUTPUT: output },
   });
-  assert.equal(readFileSync(output, "utf8"), "cases=json-c1,json-c8\npairs=8\n");
+  return readFileSync(output, "utf8");
+}
+
+test("git plan includes both sides of Web and builder renames", (t) => {
+  const plan = (ids) => `cases=${ids.join(",")}\npairs=8\n`;
+  const kv = ["get-64-c1", "use-131072-c8", "chain-2097152-c8"];
+  assert.equal(renamePlan(t, json, "pkg/web/web_sys/src/json_response.blood"), plan(selected));
+  assert.equal(renamePlan(t, oldKv, newKv), plan(kv));
+  assert.equal(renamePlan(t, `${builder}/entrypoint.mjs`, runtime), plan(smoke([...cases.keys()])));
+  // Different scopes on each side catch a planner that only sees one path.
+  assert.equal(renamePlan(t, json, newKv), plan(["json-c1", kv[0], "json-c8", ...kv.slice(1)]));
 });
 
 test("new package roots match existing elements, exclusions and package.lock", () => {
@@ -412,9 +466,8 @@ test("describe only cases with observations strictly on both sides of zero", () 
   assert.match(render([100]), /100\.0 \| 100\.0 \| 0\.00%/);
 });
 
-test("label all smoke fixtures from trusted cases and retain every raw ID", () => {
-  const ids = smoke(affected(["workspace.blood"]));
-  const rows = ids.map((id) => {
+function sampleRows(ids) {
+  return ids.map((id) => {
     const correct = sampleCount(cases.get(id));
     return {
       id,
@@ -425,7 +478,11 @@ test("label all smoke fixtures from trusted cases and retain every raw ID", () =
       })),
     };
   });
-  const body = table({ ...data, rows }, identity, ids);
+}
+
+test("label all smoke fixtures from trusted cases and retain every raw ID", () => {
+  const ids = smoke(affected(["workspace.blood"]));
+  const body = table({ ...data, rows: sampleRows(ids) }, identity, ids);
   assert.doesNotMatch(body, /@everyone/);
   const [visible, details] = body.split("<details>");
   assert.match(visible, /^In all 7 cases,/);
@@ -445,6 +502,26 @@ test("label all smoke fixtures from trusted cases and retain every raw ID", () =
     ],
   );
   for (const id of ids) assert(details.includes(`${id} | -1.00% … +1.00%`));
+});
+
+test("GitHub builder rename unions accept exactly the planned smoke rows", async () => {
+  const kv = "pkg/worker/worker/src/kv.blood";
+  for (const [previousFilename, filename, expected, total] of [
+    [oldKv, newKv, [kv], 18],
+    [json, newKv, [json, kv], 20],
+    [`${builder}/entrypoint.mjs`, runtime, ["workspace.blood"], 24],
+    [runtime, newKv, ["workspace.blood"], 24],
+  ]) {
+    const ids = smoke(affected(expected));
+    const [write] = await simulate({
+      previousFilename,
+      filename,
+      comments: [],
+      artifact: { ...data, rows: sampleRows(ids) },
+    });
+    assert(write.body.includes(`Smoke scope: ${ids.length} of ${total} affected cases`));
+    for (const id of ids) assert(write.body.includes(`${id} | `));
+  }
 });
 
 test("new layout paths and cross-layout GitHub rename sources affect report scope", async () => {

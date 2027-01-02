@@ -9,10 +9,10 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/d1-rows.XXXXXX")
 cp -R pkg/worker/worker pkg/web/web_sys pkg/web/router "$scratch/"
 echo 'Workspace { toolchain: "0.0.30", members: ["worker", "web_sys", "router"] }' > "$scratch/workspace.blood"
 {
-  head -n 1 pkg/worker/worker_build/d1.blood.in
+  head -n 1 pkg/worker/worker_build/templates/d1.blood.in
   printf '\n@derive(std.Json)\n'
-  sed -n '/^priv struct NativeFacts {$/,/^}$/p' pkg/worker/worker_build/native.blood.in
-  tail -n +2 pkg/worker/worker_build/d1.blood.in
+  sed -n '/^priv struct NativeFacts {$/,/^}$/p' pkg/worker/worker_build/templates/native.blood.in
+  tail -n +2 pkg/worker/worker_build/templates/d1.blood.in
 } > "$scratch/worker/src/d1_adapter.blood"
 for f in pkg/worker/fixtures/d1_*_tests.blood.in; do
   name=${f##*/}

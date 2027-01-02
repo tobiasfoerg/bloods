@@ -134,7 +134,7 @@ without `Location`; `304` passes through. Default cache omits the option, and
   Return `worker.Step.Cache` and handle `.Cache(result)` in `fetch_resume`.
   The generated adapter tests also exercise response initialization, including
   invalid status, invalid reason phrase and a forbidden body on a 204.
-- `pkg/worker/worker_build/transport.blood.in` is staged into `worker` and uses public
+- `pkg/worker/worker_build/templates/transport.blood.in` is staged into `worker` and uses public
   transfer operations on `web_sys` values. `entrypoint.mjs` constructs host Request/Response
   objects, calls native APIs, transfers streams and resumes typed steps.
   `Step`, invocation budgets, service/assets selection, scheduling and
